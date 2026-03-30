@@ -7,10 +7,10 @@ import viser
 from mhr_hand import MHRHand
 
 
-def get_joint_to_param(mhandr_model: MHRHand):
-    parameter_transforms = mhandr_model.kinematics_model.parameter_transforms.cpu()
-    num_joints = mhandr_model.num_joints
-    num_pose_parameters = mhandr_model.num_pose_parameters
+def get_joint_to_param(mhr_hand_model: MHRHand):
+    parameter_transforms = mhr_hand_model.kinematics_model.parameter_transforms.cpu()
+    num_joints = mhr_hand_model.num_joints
+    num_pose_parameters = mhr_hand_model.num_pose_parameters
     dof_names = ["tx", "ty", "tz", "rx", "ry", "rz", "s"]
 
     pose_param_info = {}
@@ -32,21 +32,21 @@ def get_joint_to_param(mhandr_model: MHRHand):
 
 @torch.no_grad()
 def main(args):
-    mhandr_model = MHRHand.from_file(args.ckpt_file)
-    mhandr_model.eval()
+    mhr_hand_model = MHRHand.from_file(args.ckpt_file)
+    mhr_hand_model.eval()
 
-    joint_to_params = get_joint_to_param(mhandr_model)
+    joint_to_params = get_joint_to_param(mhr_hand_model)
 
-    pose_parameters = torch.zeros(mhandr_model.num_pose_parameters)
-    scaling_parameters = torch.zeros(mhandr_model.num_scaling_parameters)
-    blend_parameters = torch.zeros(mhandr_model.num_blend_parameters)
+    pose_parameters = torch.zeros(mhr_hand_model.num_pose_parameters)
+    scaling_parameters = torch.zeros(mhr_hand_model.num_scaling_parameters)
+    blend_parameters = torch.zeros(mhr_hand_model.num_blend_parameters)
 
-    vertices, skel_states = mhandr_model(
+    vertices, skel_states = mhr_hand_model(
         pose_parameters=pose_parameters[None, ...],
         scaling_parameters=scaling_parameters,
         blend_parameters=blend_parameters,
     )
-    faces = mhandr_model.faces
+    faces = mhr_hand_model.faces
 
     server = viser.ViserServer()
 
@@ -85,8 +85,8 @@ def main(args):
     tab_group = server.gui.add_tab_group()
 
     with tab_group.add_tab("Pose"):
-        pose_parameter_limits = mhandr_model.pose_parameter_limits.cpu().numpy()
-        for j in range(mhandr_model.num_joints):
+        pose_parameter_limits = mhr_hand_model.pose_parameter_limits.cpu().numpy()
+        for j in range(mhr_hand_model.num_joints):
             for param_idx, dof in joint_to_params[j]:
                 gui_slider = server.gui.add_slider(
                     f"joint_{j}_{dof}",
@@ -101,8 +101,8 @@ def main(args):
                     _set_param_update(slider.value, i, "pose")
 
     with tab_group.add_tab("Scaling"):
-        scaling_parameter_limits = mhandr_model.scaling_parameter_limits.cpu().numpy()
-        for idx in range(mhandr_model.num_scaling_parameters):
+        scaling_parameter_limits = mhr_hand_model.scaling_parameter_limits.cpu().numpy()
+        for idx in range(mhr_hand_model.num_scaling_parameters):
             gui_slider = server.gui.add_slider(
                 f"{idx}",
                 min=scaling_parameter_limits[idx, 0],
@@ -116,7 +116,7 @@ def main(args):
                 _set_param_update(slider.value, i, "scaling")
 
     with tab_group.add_tab("Blend"):
-        for idx in range(mhandr_model.num_blend_parameters):
+        for idx in range(mhr_hand_model.num_blend_parameters):
             gui_slider = server.gui.add_slider(
                 f"{idx}", min=-10.0, max=10.0, step=0.01, initial_value=0.0
             )
@@ -129,7 +129,7 @@ def main(args):
         time.sleep(0.02)
 
         if changed:
-            vertices, skel_states = mhandr_model(
+            vertices, skel_states = mhr_hand_model(
                 pose_parameters=pose_parameters[None, ...],
                 scaling_parameters=scaling_parameters,
                 blend_parameters=blend_parameters,
