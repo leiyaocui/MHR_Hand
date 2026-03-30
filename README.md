@@ -15,6 +15,8 @@ MHR-Hand provides:
 - **Left/Right Hand**: Separate checkpoints for each hand
 - **Fully Differentiable**: Supports gradient-based optimization of all parameters
 
+<img src="./figure/example.png" alt="MHR-Hand" width="50%">
+
 ## Ready-to-Use Checkpoints
 
 We provide ready-to-use MHR-Hand checkpoints in `mhr_hand_ckpt/`:
