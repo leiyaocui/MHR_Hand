@@ -132,7 +132,6 @@ class PoseCorrectiveShapeModel(torch.nn.Module):
 
 class LocalSkelStateToGlobalFunction(torch.autograd.Function):
     @staticmethod
-    @torch.no_grad()
     def forward(
         local_skel_states: pp.LieTensor,
         prefix_mul_indices: list[torch.Tensor],
@@ -182,7 +181,6 @@ class LocalSkelStateToGlobalFunction(torch.autograd.Function):
         ctx.prefix_mul_indices = prefix_mul_indices
 
     @staticmethod
-    @torch.no_grad()
     def backward(
         ctx, grads_global_skel_state: torch.Tensor, _0
     ) -> tuple[torch.Tensor, None]:
@@ -242,6 +240,68 @@ class LocalSkelStateToGlobalFunction(torch.autograd.Function):
         grads_local_skel_state = grads_local_skel_state.to(dtype)
 
         return grads_local_skel_state, None, None
+
+
+class LocalSkelStateCompositionFunction(torch.autograd.Function):
+    @staticmethod
+    def forward(
+        ctx,
+        local_skel_translations: torch.Tensor,
+        local_skel_rotations: torch.Tensor,
+        local_skel_scales: torch.Tensor,
+    ) -> torch.Tensor:
+        local_skel_states = torch.cat(
+            [local_skel_translations, local_skel_rotations, local_skel_scales], dim=-1
+        )  # [B, num_joints, 8], (tx, ty, tz, qx, qy, qz, qw, s)
+        ctx.save_for_backward(local_skel_states)
+
+        return local_skel_states
+
+    @staticmethod
+    def backward(
+        ctx, grad_output: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        (local_skel_states,) = ctx.saved_tensors
+
+        zero_qw = torch.zeros(
+            grad_output.shape[:-1] + (1,),
+            device=grad_output.device,
+            dtype=grad_output.dtype,
+        )
+
+        identity_q = torch.zeros(
+            grad_output.shape[:-1] + (4,),
+            device=grad_output.device,
+            dtype=grad_output.dtype,
+        )
+        identity_q[..., 3] = 1
+
+        one_scale = torch.ones(
+            grad_output.shape[:-1] + (1,),
+            device=grad_output.device,
+            dtype=grad_output.dtype,
+        )
+
+        grad_after_translation = (
+            grad_output[..., :-1].unsqueeze(-2)
+            @ pp_ops.Sim3_Adj(
+                torch.cat([local_skel_states[..., :3], identity_q, one_scale], dim=-1)
+            )
+        ).squeeze(-2)
+
+        grad_local_skel_translations = grad_output[..., :3]
+        grad_local_skel_rotations = torch.cat(
+            [grad_after_translation[..., 3:6], zero_qw], dim=-1
+        )
+        grad_local_skel_scales = (
+            grad_after_translation[..., 6:7] / local_skel_states[..., 7:8]
+        )
+
+        return (
+            grad_local_skel_translations,
+            grad_local_skel_rotations,
+            grad_local_skel_scales,
+        )
 
 
 class KinematicsModel(torch.nn.Module):
@@ -322,13 +382,8 @@ class KinematicsModel(torch.nn.Module):
             * pp.euler2SO3(joint_parameters[..., 3:6])
         ).tensor()  # [B, num_joints, 4], (qx, qy, qz, qw)
 
-        local_skel_states = torch.cat(
-            [
-                local_skel_translations,
-                local_skel_rotations,
-                local_skel_scales,
-            ],
-            dim=-1,
+        local_skel_states = LocalSkelStateCompositionFunction.apply(
+            local_skel_translations, local_skel_rotations, local_skel_scales
         )  # [B, num_joints, 8], (tx, ty, tz, qx, qy, qz, qw, s)
 
         return local_skel_states
