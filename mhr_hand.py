@@ -3,6 +3,52 @@ import pypose.lietensor.operation as pp_ops
 import torch
 
 
+class EulerXYZToSO3Function(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, euler_angles: torch.Tensor) -> torch.Tensor:
+        ctx.save_for_backward(euler_angles)
+
+        half_angles = 0.5 * euler_angles
+        cr = torch.cos(half_angles[..., 0])
+        sr = torch.sin(half_angles[..., 0])
+        cp = torch.cos(half_angles[..., 1])
+        sp = torch.sin(half_angles[..., 1])
+        cy = torch.cos(half_angles[..., 2])
+        sy = torch.sin(half_angles[..., 2])
+
+        return torch.stack(
+            [
+                sr * cp * cy - cr * sp * sy,
+                cr * sp * cy + sr * cp * sy,
+                cr * cp * sy - sr * sp * cy,
+                cr * cp * cy + sr * sp * sy,
+            ],
+            dim=-1,
+        )
+
+    @staticmethod
+    def backward(ctx, grad_output: torch.Tensor) -> tuple[torch.Tensor]:
+        (euler_angles,) = ctx.saved_tensors
+
+        # PyPose SO(3) ops propagate a left-trivialized tangent cotangent in
+        # the first three quaternion storage slots. Pull it back to XYZ Euler.
+        gx = grad_output[..., 0]
+        gy = grad_output[..., 1]
+        gz = grad_output[..., 2]
+        pitch = euler_angles[..., 1]
+        yaw = euler_angles[..., 2]
+        cp = torch.cos(pitch)
+        sp = torch.sin(pitch)
+        cy = torch.cos(yaw)
+        sy = torch.sin(yaw)
+
+        grad = torch.stack(
+            [gx * cp * cy + gy * cp * sy - gz * sp, -gx * sy + gy * cy, gz], dim=-1
+        )
+
+        return (grad,)
+
+
 class BlendShapeModel(torch.nn.Module):
     def __init__(self, num_vertices: int, num_blend_parameters: int):
         super().__init__()
@@ -379,7 +425,7 @@ class KinematicsModel(torch.nn.Module):
         )  # [B, num_joints, 3]
         local_skel_rotations = (
             pp.SO3(self.joint_prerotations[None, ...])
-            * pp.euler2SO3(joint_parameters[..., 3:6])
+            @ pp.SO3(EulerXYZToSO3Function.apply(joint_parameters[..., 3:6]))
         ).tensor()  # [B, num_joints, 4], (qx, qy, qz, qw)
 
         local_skel_states = LocalSkelStateCompositionFunction.apply(
