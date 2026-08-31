@@ -170,13 +170,12 @@ If you use MHR-Hand in your research, please cite the original MHR paper and pos
 ```
 
 ```bibtex
-@misc{luo2026t800,
-      title={T-800: An 800 Hz Data Glove for Precise Hand Gesture Tracking}, 
-      author={Haoyang Luo and Zihang Zhao and Leiyao Cui and Saiyao Zhang and Liu Yang and Zhi Han and Xiyuan Tang and Yixin Zhu},
-      year={2026},
-      eprint={2603.26403},
-      archivePrefix={arXiv},
-      primaryClass={cs.RO},
-      url={https://arxiv.org/abs/2603.26403}, 
+@article{luo2026t,
+  title={T-800: An 800 Hz Data Glove for Precise Hand Gesture Tracking},
+  author={Luo, Haoyang and Zhao, Zihang and Cui, Leiyao and Zhang, Saiyao and Yang, Liu and Han, Zhi and Tang, Xiyuan and Zhu, Yixin},
+  journal={SmartBot},
+  pages={e70045},
+  year={2026},
+  publisher={Wiley Online Library}
 }
 ```
