@@ -170,12 +170,12 @@ If you use MHR-Hand in your research, please cite the original MHR paper and pos
 ```
 
 ```bibtex
-@article{luo2026t,
-  title={T-800: An 800 Hz Data Glove for Precise Hand Gesture Tracking},
-  author={Luo, Haoyang and Zhao, Zihang and Cui, Leiyao and Zhang, Saiyao and Yang, Liu and Han, Zhi and Tang, Xiyuan and Zhu, Yixin},
-  journal={SmartBot},
-  pages={e70045},
-  year={2026},
-  publisher={Wiley Online Library}
+@article{cui2026dexhoi,
+  title={DexHOI: A Dataset of High-Speed Hand-Object Interactions for Understanding and Learning Dexterous Manipulation},
+  author={Cui, Leiyao and Liang, Lifang and Ruan, Lecheng and Zhao, Zihang},
+  journal={arXiv preprint arXiv:2611.39826},
+  year={2026}
 }
 ```
+
+
